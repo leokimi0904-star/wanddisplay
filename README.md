@@ -83,16 +83,18 @@ was zuletzt über das Dashboard geschaltet wurde.
 ## Am Computer einrichten, aufs iPad übertragen
 
 1. Am Computer https://leokimi0904-star.github.io/wanddisplay/ öffnen → Zahnrad →
-   Kalender-Adresse, Spotify Client ID und Voice-Monkey-Token eintragen → *Speichern*.
-2. Alles testen (Kalender, „Gute Nacht“). Dann Zahnrad → *Auf ein anderes Gerät übertragen* →
+   Kalender-Adresse, Spotify Client ID und Voice-Monkey-Token eintragen → *Speichern* →
+   bei Spotify anmelden.
+2. Alles testen (Kalender, „Gute Nacht“, Musik). Dann Zahnrad → *Auf ein anderes Gerät übertragen* →
    **Einrichtungscode kopieren** und an dich selbst schicken (Notiz, AirDrop, Mail an dich).
 
 ## Auf dem iPad installieren
 
 1. Safari → https://leokimi0904-star.github.io/wanddisplay/ → Teilen → **Zum Home-Bildschirm**.
 2. Die neue App **„Zuhause“** öffnen → Zahnrad → *Auf ein anderes Gerät übertragen* →
-   Einrichtungscode einfügen → *Speichern* → einmal bei Spotify anmelden.
-   (Die Home-Bildschirm-App hat einen eigenen Speicher, deshalb erst dort einfügen.)
+   Einrichtungscode einfügen → *Speichern*. Fertig – der Code enthält auch die Spotify-Anmeldung.
+   (Die Home-Bildschirm-App hat einen eigenen Speicher, und der Spotify-Login klappt dort
+   oft nicht. Solange die App leer ist, zeigt sie unten einen orangen Hinweis.)
 3. Einstellungen → Anzeige & Helligkeit → **Automatische Sperre: Nie**.
 4. Bluetooth-Box mit dem iPad koppeln, Spotify-App einmal starten.
 5. Optional: Bedienungshilfen → **Geführter Zugriff**, damit das Dashboard im Vordergrund bleibt.

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wanddisplay Zuhause</title>
 <meta name="apple-mobile-web-app-title" content="Zuhause">
-<meta name="theme-color" content="#0e131a">
+<meta name="theme-color" content="#e6ebf1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
@@ -330,6 +330,9 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
   border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
   user-select: text; -webkit-user-select: text;
 }
+.setup-hint { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+  border: 0; border-radius: 999px; padding: 12px 20px; font: inherit; font-weight: 600; font-size: 15px; max-width: calc(100% - 32px);
+  background: var(--lamp); color: var(--lamp-ink); box-shadow: 0 6px 20px rgba(0,0,0,.18); cursor: pointer; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .scene-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .transfer { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 6px; display: grid; gap: 8px; }
@@ -501,6 +504,8 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
       </div>
     </section>
 
+    <button type="button" class="setup-hint" id="setupHint" hidden>Noch nicht eingerichtet – hier tippen und Einrichtungscode einfügen</button>
+
     <section class="card dev" aria-label="Licht und Steckdosen">
       <div class="card-head">
         <svg><use href="#i-home"/></svg><h2>Licht &amp; Steckdosen</h2>
@@ -551,7 +556,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
     <p class="hint">Damit schaltet das Dashboard deine Alexa-Routinen. Leer lassen für die Vorschau.</p>
     <details class="transfer">
       <summary>Auf ein anderes Gerät übertragen</summary>
-      <p class="hint">Richte alles einmal am Computer ein, kopiere den Einrichtungscode und füge ihn auf dem iPad hier ein. Der Code enthält deine Zugangsdaten, schick ihn nur an dich selbst.</p>
+      <p class="hint">Die Home-Bildschirm-App hat einen eigenen Speicher. Richte alles in Safari ein (inklusive Spotify-Anmeldung), kopiere dort den Einrichtungscode und füge ihn in der App hier ein. Der Code enthält deine Zugangsdaten und die Spotify-Anmeldung, schick ihn nur an dich selbst.</p>
       <div class="row"><button type="button" id="copySetup">Einrichtungscode kopieren</button></div>
       <label for="setImport">Einrichtungscode einfügen</label>
       <input id="setImport" type="text" placeholder="WD1:…" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -663,8 +668,10 @@ $("openSettings").addEventListener("click", () => {
   $("setSpotify").value = settings.spotifyClientId || "";
   $("setVM").value = settings.voiceMonkeyToken || "";
   $("setImport").value = "";
+  importedSpotify = null;
   $("settings").hidden = false;
 });
+let importedSpotify = null;
 $("setCancel").addEventListener("click", () => ($("settings").hidden = true));
 // Einrichtungscode: die drei Einstellungen als eine Zeichenkette zum Übertragen aufs iPad.
 const encodeSetup = (o) => "WD1:" + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o))));
@@ -674,7 +681,10 @@ function decodeSetup(code) {
   try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0)))); } catch { return null; }
 }
 $("copySetup").addEventListener("click", async () => {
-  const code = encodeSetup({ c: $("setCal").value.trim(), s: $("setSpotify").value.trim(), v: $("setVM").value.trim() });
+  const s = $("setSpotify").value.trim();
+  // Die Spotify-Anmeldung reist mit: Auf dem iPad klappt der Login in der Home-Bildschirm-App oft nicht.
+  const r = s && s === settings.spotifyClientId && spAuth?.refresh ? spAuth.refresh : "";
+  const code = encodeSetup({ c: $("setCal").value.trim(), s, v: $("setVM").value.trim(), ...(r ? { r, sc: spAuth.scope || "" } : {}) });
   try { await navigator.clipboard.writeText(code); toast("Einrichtungscode kopiert"); }
   catch { $("setImport").value = code; $("setImport").select(); toast("Code markiert – jetzt kopieren"); }
 });
@@ -682,6 +692,7 @@ $("setImport").addEventListener("input", () => {
   const o = decodeSetup($("setImport").value);
   if (!o) return;
   $("setCal").value = o.c || ""; $("setSpotify").value = o.s || ""; $("setVM").value = o.v || "";
+  importedSpotify = o.r && o.s ? { id: o.s, refresh: o.r, scope: o.sc || "" } : null;
   $("setImport").value = "";
   toast("Code übernommen – jetzt „Speichern“ tippen");
 });
@@ -692,11 +703,19 @@ $("setForm").addEventListener("submit", (e) => {
   store.set("settings", settings);
   renderDevices();
   store.set("calIcs", null);
+  setTimeout(renderSetupHint);
   $("settings").hidden = true;
   toast("Gespeichert");
   loadCalendar(true);
   const spotifyId = $("setSpotify").value.trim();
-  if (spotifyId !== (settings.spotifyClientId || "")) {
+  if (importedSpotify && importedSpotify.id === spotifyId) {
+    settings.spotifyClientId = spotifyId;
+    store.set("settings", settings);
+    spAuth = { access: "", refresh: importedSpotify.refresh, scope: importedSpotify.scope, exp: 0 };
+    store.set("spotifyAuth", spAuth);
+    importedSpotify = null;
+    renderMusic(); spotifyPoll();
+  } else if (spotifyId !== (settings.spotifyClientId || "")) {
     settings.spotifyClientId = spotifyId;
     store.set("settings", settings);
     spAuth = null; store.set("spotifyAuth", null);
@@ -704,6 +723,12 @@ $("setForm").addEventListener("submit", (e) => {
     if (spotifyId) spotifyLogin();
   }
 });
+
+// Leere App (z. B. frisch auf dem Home-Bildschirm): deutlicher Hinweis statt stiller Beispieldaten.
+function renderSetupHint() {
+  $("setupHint").hidden = !!(settings.calendarUrl || settings.spotifyClientId || settings.voiceMonkeyToken);
+}
+$("setupHint").addEventListener("click", () => { $("openSettings").click(); document.querySelector("details.transfer").open = true; });
 
 /* ===== Kalender (iCloud-Abo über Cloudflare Worker) ===== */
 const DAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
@@ -1287,7 +1312,7 @@ $("ginger").hidden = !CONFIG.christmas;
 $("ginger").addEventListener("click", (e) => {
   const g = e.currentTarget; g.classList.remove("wiggle"); void g.offsetWidth; g.classList.add("wiggle");
 });
-tickClock(); renderDevices(); renderScenes(); renderTimer(); renderMusic(); updateNight(); keepAwake();
+tickClock(); renderSetupHint(); renderDevices(); renderScenes(); renderTimer(); renderMusic(); updateNight(); keepAwake();
 loadWeather(); loadCalendar();
 spotifyCallback().then(() => { renderMusic(); spotifyPoll(); });
 setInterval(() => {
