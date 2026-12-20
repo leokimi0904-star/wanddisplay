@@ -12,25 +12,23 @@ const CONFIG = {
   voiceMonkeyUrl: "https://api-v3.voicemonkey.io/trigger?token={token}&device={device}",
 
   // Szenen-Knöpfe: trigger = die ID, die Voice Monkey unter dem Namen anzeigt.
-  // allOff: true setzt danach alle Kacheln auf "Aus". icon: "moon", "sun", "bulb" oder "home".
+  // allOff / allOn: true setzt danach alle Kacheln auf "Aus" bzw. "An". icon: "moon", "sun", "bulb" oder "home".
   scenes: [
-    { name: "Guten Morgen", icon: "sun",  trigger: "guten-morgen-zfthq" },
+    { name: "Guten Morgen", icon: "sun",  trigger: "guten-morgen-zfthq", allOn: true },
     { name: "Gute Nacht",   icon: "moon", trigger: "guten-morgen-z2f7h", allOff: true },
   ],
 
   // true = die Geräte unten sind nur Platzhalter.
-  exampleDevices: true,
+  exampleDevices: false,
 
-  // Jedes Gerät braucht in Voice Monkey zwei Auslöser (an/aus). Deren IDs stehen bei on/off,
-  // z. B. { id: "lampe", name: "Lampe", type: "light", on: "lampe-an-x4n8e", off: "lampe-aus-7m3q9" }
+  // Geräte ohne on/off werden nur über die Szenen geschaltet (Voice Monkey Gratis: 3 Auslöser).
+  // Für Einzelschaltung zwei Auslöser-IDs eintragen, z. B.
+  // { id: "stehlampe", name: "Stehlampe", type: "light", on: "stehlampe-an-x4n8e", off: "stehlampe-aus-7m3q9" }
+  // type: "light" (Glühbirne) oder "plug" (Steckdose).
   rooms: [
-    { name: "Wohnzimmer", devices: [
-      { id: "stehlampe",   name: "Stehlampe",   type: "light" },
-      { id: "lichterkette", name: "Lichterkette", type: "plug" },
-    ]},
-    { name: "Flur", devices: [
-      { id: "flurlicht", name: "Deckenlicht", type: "light" },
-      { id: "nachtlicht", name: "Nachtlicht",  type: "plug" },
+    { name: "Wohnung", devices: [
+      { id: "stehlampe", name: "Stehlampe", type: "light" },
+      { id: "schrank",   name: "Schrank",   type: "plug" },
     ]},
   ],
 };
