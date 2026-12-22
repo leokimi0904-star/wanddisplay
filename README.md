@@ -65,7 +65,8 @@ Voraussetzung: Spotify Premium (sonst erlaubt Spotify keine Fernsteuerung).
 Läuft gerade nichts, versucht der Play-Button die Wiedergabe auf dem iPad fortzusetzen.
 
 Über **Playlists** (in der Spotify-Karte) siehst du deine Playlists und startest sie direkt auf dem iPad.
-Die Spotify-App muss dafür auf dem iPad geöffnet sein (Hintergrund reicht).
+Über den Gerätenamen in der Spotify-Karte wählst du, wo die Musik läuft (z. B. Echo Dot oder iPad).
+Das Dashboard merkt sich die Wahl. Fürs iPad muss die Spotify-App dort geöffnet sein (Hintergrund reicht).
 
 ## Licht & Steckdosen (Voice Monkey)
 

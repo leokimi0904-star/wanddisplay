@@ -349,6 +349,12 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
 .sheet-actions .primary { background: var(--fg); color: var(--bg); }
 
 /* Playlists */
+.chip-btn { border: 0; font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; cursor: pointer; }
+.dv-list { display: grid; gap: 8px; margin-top: 8px; }
+.dv { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px;
+  border: 0; background: var(--panel-2); color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.dv span { font-weight: 400; color: var(--muted); font-size: 14px; }
+.dv[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--spotify, #1db954); }
 .sheet-card.wide { width: min(960px, 100%); max-height: calc(100vh - 48px); grid-template-rows: auto minmax(0, 1fr); }
 .pl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pl-grid {
@@ -521,7 +527,7 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
 
     <section class="card music" id="musicCard" aria-label="Musik">
       <div class="card-head"><svg><use href="#i-music"/></svg><h2>Spotify</h2>
-        <div class="end"><span class="chip" id="mDevice" hidden><span class="dot"></span> <span id="mDeviceName"></span></span><span class="chip" id="mSource">Beispiel</span><button class="scene" type="button" id="mConnect" hidden>Verbinden</button><button class="scene" type="button" id="mLists" hidden><svg><use href="#i-music"/></svg>Playlists</button></div>
+        <div class="end"><button type="button" class="chip chip-btn" id="mDevice" hidden aria-label="Wiedergabegerät wählen"><span class="dot"></span> <span id="mDeviceName"></span> <span aria-hidden="true">▾</span></button><span class="chip" id="mSource">Beispiel</span><button class="scene" type="button" id="mConnect" hidden>Verbinden</button><button class="scene" type="button" id="mLists" hidden><svg><use href="#i-music"/></svg>Playlists</button></div>
       </div>
       <div class="player">
         <div class="cover" id="mCover" role="img" aria-label="Albumcover"></div>
@@ -574,6 +580,13 @@ input[type=range] { width: 100%; accent-color: var(--fg); }
   <div class="sheet-card wide">
     <div class="pl-head"><h2 id="plTitle">Playlists</h2><button type="button" class="scene" id="plClose">Schließen</button></div>
     <div class="pl-grid" id="plGrid"></div>
+  </div>
+</div>
+<div class="sheet" id="dvSheet" hidden role="dialog" aria-modal="true" aria-labelledby="dvTitle">
+  <div class="sheet-card">
+    <div class="pl-head"><h2 id="dvTitle">Musik abspielen auf</h2><button type="button" class="scene" id="dvClose">Schließen</button></div>
+    <div class="dv-list" id="dvList"></div>
+    <p class="hint">Das Dashboard merkt sich deine Wahl. Fehlt der Echo Dot? In der Alexa-App unter Einstellungen → Musik &amp; Podcasts Spotify verbinden.</p>
   </div>
 </div>
 <div class="night" id="night" hidden>Zum Aufwecken tippen</div>
@@ -1092,6 +1105,7 @@ const SP_SCOPES = "user-read-playback-state user-modify-playback-state user-read
 const spRedirect = () => location.origin + location.pathname;
 let spAuth = store.get("spotifyAuth", null); // { access, refresh, exp }
 let spBackoff = 0;
+let spPref = store.get("spDevice", ""); // Name des gewählten Wiedergabegeräts
 let m = { i: 0, pos: 64, dur: 281, playing: false, idle: false, title: "", artist: "", cover: "", device: null };
 const demoMode = () => !settings.spotifyClientId;
 
@@ -1186,7 +1200,7 @@ async function spAction(method, path) {
     // Kein aktives Gerät: Wiedergabe auf das iPad holen, falls die Spotify-App dort bekannt ist.
     try {
       const { devices = [] } = (await sp("GET", "/me/player/devices")) || {};
-      const d = devices.find((x) => x.type === "Tablet") || devices[0];
+      const d = chooseDevice(devices, false);
       if (!d) return toast("Spotify-App auf dem iPad öffnen, dann klappt die Steuerung");
       await sp("PUT", "/me/player", { device_ids: [d.id], play: path.endsWith("/play") });
     } catch (e2) { return spError(e2); }
@@ -1201,8 +1215,8 @@ function renderMusic() {
   $("mConnect").hidden = demo || connected;
   $("mLists").hidden = !connected;
   $("mSource").hidden = !demo;
-  $("mDevice").hidden = !connected || !m.device;
-  if (m.device) $("mDeviceName").textContent = m.device.name;
+  $("mDevice").hidden = !connected;
+  $("mDeviceName").textContent = m.device?.name || spPref || "Gerät wählen";
   let title, artist, cover = "";
   if (demo) { const tr = TRACKS[m.i]; title = tr.t; artist = tr.a; m.dur = tr.d; }
   else if (!connected) { title = "Spotify ist nicht verbunden"; artist = "Oben rechts auf „Verbinden“ tippen und mit deinem Spotify-Konto anmelden."; }
@@ -1242,10 +1256,46 @@ async function loadPlaylists() {
   plCache = { at: Date.now(), items };
   return items;
 }
+// Reihenfolge: dein gewähltes Gerät → gerade aktives → iPad → irgendeins.
+function chooseDevice(devices, preferActive = true) {
+  return devices.find((d) => spPref && d.name === spPref) || (preferActive && devices.find((d) => d.is_active))
+    || devices.find((d) => d.type === "Tablet") || devices[0] || null;
+}
 async function pickDevice() {
   const { devices = [] } = (await sp("GET", "/me/player/devices")) || {};
-  return devices.find((d) => d.is_active) || devices.find((d) => d.type === "Tablet") || devices[0] || null;
+  return chooseDevice(devices);
 }
+
+/* Geräteauswahl (Echo Dot, iPad, Fire TV …) */
+const DEV_TYPES = { Speaker: "Lautsprecher", Tablet: "Tablet", TV: "Fernseher", Smartphone: "Handy", Computer: "Computer", CastAudio: "Lautsprecher", AVR: "Receiver" };
+$("mDevice").addEventListener("click", async () => {
+  $("dvList").innerHTML = `<p class="hint">Geräte werden gesucht …</p>`;
+  $("dvSheet").hidden = false;
+  try {
+    const { devices = [] } = (await sp("GET", "/me/player/devices")) || {};
+    $("dvList").innerHTML = devices.map((d) => `
+      <button type="button" class="dv" data-id="${esc(d.id)}" data-name="${esc(d.name)}" aria-pressed="${d.name === spPref}">
+        ${esc(d.name)}<span>${esc(DEV_TYPES[d.type] || d.type || "")}${d.is_active ? " · läuft gerade" : ""}</span></button>`).join("")
+      || `<p class="hint">Kein Gerät gefunden. Öffne die Spotify-App auf dem iPad oder sag „Alexa, spiele Spotify“ und versuch es dann erneut.</p>`;
+  } catch (e) {
+    $("dvList").innerHTML = `<p class="hint">Geräte konnten nicht geladen werden (${esc(e.message)}).</p>`;
+  }
+});
+$("dvClose").addEventListener("click", () => ($("dvSheet").hidden = true));
+$("dvList").addEventListener("click", async (e) => {
+  const b = e.target.closest(".dv");
+  if (!b) return;
+  spPref = b.dataset.name; store.set("spDevice", spPref);
+  $("dvSheet").hidden = true;
+  renderMusic();
+  try {
+    await sp("PUT", "/me/player", { device_ids: [b.dataset.id], play: m.playing });
+    toast(m.playing ? `Musik läuft jetzt auf ${spPref}` : `Musik wird ab jetzt auf ${spPref} abgespielt`);
+  } catch {
+    toast(`Gemerkt: Musik wird ab jetzt auf ${spPref} abgespielt`);
+  }
+  setTimeout(spotifyPoll, 900);
+});
 $("mLists").addEventListener("click", async () => {
   if (!(spAuth.scope || "").includes("playlist-read-private")) {
     toast("Für Playlists bitte einmal neu bei Spotify anmelden");
